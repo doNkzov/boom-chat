@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BOOMGRAM</title>
+<style>
+  :root{
+    --md-primary:#6750A4; --md-on-primary:#FFFFFF;
+    --md-secondary-container:#E8DEF8; --md-on-secondary-container:#1D192B;
+    --md-surface:#FEF7FF; --md-surface-container:#F3EDF7;
+    --md-surface-container-high:#ECE6F0; --md-surface-container-highest:#E6E0E9;
+    --md-on-surface:#1D1B20; --md-on-surface-variant:#49454F;
+    --md-outline-variant:#CAC4D0; --md-success:#146C2E; --md-error:#B3261E;
+    --bottom-nav-h: 64px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    background:var(--md-surface);color:var(--md-on-surface);overflow:hidden;
+    -webkit-tap-highlight-color:transparent}
+
+  .app{display:grid;grid-template-columns:88px 340px 1fr;height:100vh;
+    background:var(--md-surface);transition:grid-template-columns .3s cubic-bezier(.2,.8,.2,1)}
+  .app.fullscreen-pane{grid-template-columns:88px 0 1fr}
+  .app.fullscreen-pane .sidebar{opacity:0;pointer-events:none;transform:translateX(-16px)}
+
+  /* Рейка (десктоп) */
+  .rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0;
+    background:var(--md-surface-container);z-index:5}
+  .rail-btn{width:56px;height:56px;border:none;border-radius:16px;background:transparent;
+    color:var(--md-on-surface-variant);display:grid;place-items:center;cursor:pointer;
+    transition:background .2s,color .2s;position:relative}
+  .rail-btn:hover{background:var(--md-surface-container-highest)}
+  .rail-btn.active{background:var(--md-secondary-container);
+    color:var(--md-on-secondary-container)}
+  .rail-btn svg{width:26px;height:26px}
+  .rail-spacer{flex:1}
+  .rail-btn.active::before{
+    content:'';position:absolute;left:-12px;top:50%;transform:translateY(-50%);
+    width:4px;height:26px;border-radius:2px;background:var(--md-primary);
+    animation:railInd .2s ease;
+  }
+  @keyframes railInd{from{height:0;opacity:0}to{height:26px;opacity:1}}
+
+  /* Аватарки — плоские */
+  .avatar{width:52px;height:52px;border-radius:50%;flex:0 0 auto;display:grid;
+    place-items:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    font-weight:500;font-size:22px;line-height:1;color:#fff;
+    user-select:none;text-transform:uppercase;position:relative}
+  .avatar.c-red{background:#E17076}.avatar.c-orange{background:#FAA774}
+  .avatar.c-violet{background:#A695E7}.avatar.c-green{background:#7BC862}
+  .avatar.c-cyan{background:#6EC9CB}.avatar.c-blue{background:#65AADD}
+  .avatar.c-pink{background:#EE7AAE}
+  .avatar.online::after{content:'';position:absolute;right:0;bottom:0;width:14px;
+    height:14px;border-radius:50%;background:var(--md-success);
+    border:2px solid var(--md-surface-container);z-index:2}
+  .chat-item.active .avatar.online::after{border-color:var(--md-secondary-container)}
+  .chat-header .avatar.online::after{border-color:var(--md-surface-container)}
+
+  .sidebar{background:var(--md-surface-container);display:flex;flex-direction:column;
+    padding:16px 12px;gap:12px;overflow:hidden;
+    transition:opacity .25s ease,transform .3s cubic-bezier(.2,.8,.2,1);min-width:0}
+  .sidebar-header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 0}
+  .sidebar-title{font-size:22px;font-weight:700}
+  .icon-btn{width:44px;height:44px;border:none;border-radius:50%;background:transparent;
+    color:var(--md-on-surface-variant);display:grid;place-items:center;cursor:pointer;
+    transition:background .2s}
+  .icon-btn:hover{background:var(--md-surface-container-highest)}
+  .icon-btn svg{width:24px;height:24px}
+  .search{display:flex;align-items:center;gap:10px;background:var(--md-surface-container-high);
+    border-radius:28px;padding:0 16px;height:52px;margin:0 4px;
+    transition:background .25s,box-shadow .25s}
+  .search:focus-within{background:var(--md-surface);
+    box-shadow:0 0 0 2px var(--md-primary) inset}
+  .search svg{width:22px;height:22px;color:var(--md-on-surface-variant)}
+  .search input{flex:1;border:none;outline:none;background:transparent;font-size:15px;
+    color:var(--md-on-surface);font-family:inherit}
+  .search input::placeholder{color:var(--md-on-surface-variant)}
+  .chips{display:flex;gap:8px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:8px 16px;border-radius:12px;
+    border:1px solid var(--md-outline-variant);background:transparent;
+    color:var(--md-on-surface-variant);font-size:14px;font-weight:500;cursor:pointer;
+    font-family:inherit;transition:all .2s}
+  .chip:hover{border-color:var(--md-primary);color:var(--md-primary)}
+  .chip.active{background:var(--md-secondary-container);border-color:transparent;
+    color:var(--md-on-secondary-container)}
+  .chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0}
+  .chat-list::-webkit-scrollbar{width:6px}
+  .chat-list::-webkit-scrollbar-thumb{background:var(--md-outline-variant);border-radius:3px}
+  .chat-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;
+    cursor:pointer;transition:background .2s;animation:chatIn .25s ease both}
+  @keyframes chatIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+  .chat-item:hover{background:var(--md-surface-container-high)}
+  .chat-item.active{background:var(--md-secondary-container)}
+  .chat-item.hidden{display:none}
+  .chat-meta{flex:1;min-width:0}
+  .chat-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .chat-name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .chat-time{font-size:12px;color:var(--md-on-surface-variant);flex:0 0 auto}
+  .chat-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+  .chat-preview{font-size:14px;color:var(--md-on-surface-variant);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .badge{flex:0 0 auto;min-width:22px;height:22px;padding:0 7px;border-radius:11px;
+    background:var(--md-primary);color:var(--md-on-primary);font-size:12px;font-weight:600;
+    display:grid;place-items:center}
+  .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    height:100%;padding:40px;text-align:center;color:var(--md-on-surface-variant)}
+  .empty-state svg{width:64px;height:64px;opacity:.4;margin-bottom:16px}
+  .empty-state h3{font-size:18px;font-weight:600;color:var(--md-on-surface);margin-bottom:6px}
+  .empty-state p{font-size:14px}
+
+  .main{display:flex;flex-direction:column;overflow:hidden;min-width:0;height:100%}
+  .pane{display:none;flex:1;min-height:0;overflow-y:auto;padding:40px 48px;
+    background:var(--md-surface);width:100%}
+  .pane.active{display:block;animation:paneIn .25s ease both}
+  @keyframes paneIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .pane[data-pane="chats"]{padding:0;overflow:hidden;display:none}
+  .pane[data-pane="chats"].active{display:flex;flex-direction:column;animation:none}
+  .pane-title{font-size:28px;font-weight:700;margin-bottom:6px}
+  .pane-sub{color:var(--md-on-surface-variant);font-size:15px;margin-bottom:28px}
+
+  .chat-area{display:flex;flex-direction:column;background:var(--md-surface);overflow:hidden;
+    flex:1;min-height:0;height:100%}
+  .chat-header{display:flex;align-items:center;gap:12px;padding:12px 20px;
+    background:var(--md-surface-container);border-bottom:1px solid var(--md-outline-variant);
+    flex:0 0 auto;animation:headerIn .25s ease both}
+  @keyframes headerIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .chat-header .avatar{width:44px;height:44px;font-size:18px;cursor:pointer}
+  .chat-header-info{flex:1;min-width:0}
+  .chat-header-name{font-size:17px;font-weight:600;cursor:pointer;width:fit-content}
+  .chat-header-name:hover{text-decoration:underline}
+  .chat-header-username{font-size:12px;color:var(--md-on-surface-variant)}
+  .header-actions{display:flex;gap:4px}
+
+  /* Кнопка «Назад» — только на мобилке */
+  .back-btn{display:none}
+
+  .messages{flex:1 1 auto;min-height:0;overflow-y:auto;padding:20px 24px;
+    display:flex;flex-direction:column;gap:10px}
+  .messages::-webkit-scrollbar{width:6px}
+  .messages::-webkit-scrollbar-thumb{background:var(--md-outline-variant);border-radius:3px}
+  .date-sep{align-self:center;margin:12px 0;padding:4px 14px;border-radius:12px;
+    background:var(--md-surface-container-high);color:var(--md-on-surface-variant);
+    font-size:12px;font-weight:500}
+
+  .msg-row{display:flex;align-items:flex-end;gap:10px;max-width:78%;flex-shrink:0;
+    animation:msgIn .22s ease both}
+  .msg-row.out{margin-left:auto;flex-direction:row-reverse}
+  @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .msg-avatar{width:36px;height:36px;border-radius:50%;flex:0 0 auto;display:grid;
+    place-items:center;font-weight:500;font-size:15px;line-height:1;color:#fff;
+    user-select:none;text-transform:uppercase}
+  .msg-row.out .msg-avatar{display:none}
+
+  .msg{position:relative;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+  .msg-bubble{
+    padding:12px 16px;font-size:16px;line-height:1.45;border-radius:20px;
+    word-wrap:break-word;position:relative;
+  }
+  .msg.in .msg-bubble{background:var(--md-surface-container-high);color:var(--md-on-surface);
+    border-bottom-left-radius:8px}
+  .msg.out .msg-bubble{background:var(--md-primary);color:var(--md-on-primary);
+    border-bottom-right-radius:8px}
+  .msg-time{display:block;font-size:11px;margin-top:4px;opacity:.65;text-align:right}
+
+  .reply-quote{
+    font-size:13px;padding:6px 10px;border-radius:10px;margin-bottom:6px;
+    border-left:3px solid currentColor;opacity:.85;
+    background:rgba(0,0,0,.06);
+  }
+  .msg.out .reply-quote{background:rgba(255,255,255,.15)}
+  .reply-quote-name{font-weight:600;font-size:12px;margin-bottom:2px}
+  .reply-quote-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+
+  .msg-actions{position:absolute;top:6px;right:6px;display:none;gap:4px}
+  .msg-row:hover .msg-actions{display:flex}
+  .msg-action-btn{
+    width:30px;height:30px;border-radius:50%;border:none;cursor:pointer;
+    background:var(--md-surface);color:var(--md-on-surface-variant);
+    display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.15);
+  }
+  .msg-action-btn:hover{background:var(--md-surface-container-high)}
+  .msg-action-btn svg{width:16px;height:16px}
+
+  .composer{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+    padding:12px 20px 20px;background:var(--md-surface);position:relative;
+    animation:composerIn .25s ease both}
+  @keyframes composerIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .composer-input{flex:1;display:flex;flex-direction:column;gap:4px;
+    background:var(--md-surface-container-high);border-radius:24px;
+    padding:8px 8px 8px 18px;min-height:52px;justify-content:center;
+    transition:box-shadow .25s,background .25s}
+  .composer-input:focus-within{background:var(--md-surface);
+    box-shadow:0 0 0 2px var(--md-primary) inset}
+  .composer-row{display:flex;align-items:center;gap:8px}
+  .composer-row input{flex:1;border:none;outline:none;background:transparent;
+    font-size:15px;font-family:inherit;color:var(--md-on-surface);height:36px}
+  .composer-row input::placeholder{color:var(--md-on-surface-variant)}
+
+  .reply-preview{display:none;align-items:center;gap:8px;padding:4px 10px 4px 12px;
+    border-left:3px solid var(--md-primary);border-radius:8px;
+    background:rgba(103,80,164,.08);font-size:13px}
+  .reply-preview.show{display:flex}
+  .reply-preview-info{flex:1;min-width:0}
+  .reply-preview-name{font-weight:600;font-size:12px;color:var(--md-primary)}
+  .reply-preview-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    color:var(--md-on-surface-variant)}
+  .reply-preview-close{
+    width:28px;height:28px;border-radius:50%;border:none;background:transparent;
+    cursor:pointer;color:var(--md-on-surface-variant);display:grid;place-items:center}
+  .reply-preview-close:hover{background:var(--md-surface-container-highest)}
+
+  .send-btn{width:52px;height:52px;border-radius:50%;border:none;cursor:pointer;
+    background:var(--md-primary);color:var(--md-on-primary);display:grid;place-items:center;
+    transition:transform .15s,background .2s;flex:0 0 auto}
+  .send-btn:hover{background:#7A63B8}
+  .send-btn:active{transform:scale(.92)}
+  .send-btn svg{width:24px;height:24px}
+
+  /* Эмодзи (iOS-стиль) */
+  .emoji-panel{position:absolute;bottom:84px;left:20px;right:20px;
+    background:var(--md-surface);border:1px solid var(--md-outline-variant);
+    border-radius:20px;padding:12px;display:none;z-index:30;
+    max-height:300px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+  .emoji-panel.show{display:block}
+  .emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+  .emoji{width:44px;height:44px;border:none;background:transparent;border-radius:10px;
+    font-size:28px;line-height:1;cursor:pointer;display:grid;place-items:center;
+    font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;
+    transition:background .15s,transform .1s}
+  .emoji:hover{background:var(--md-surface-container-high)}
+  .emoji:active{transform:scale(.9)}
+
+  /* Профиль */
+  .profile-wrap{max-width:520px}
+  .profile-avatar-row{display:flex;align-items:center;gap:20px;margin-bottom:24px}
+  .profile-avatar-big{width:96px;height:96px;border-radius:50%;flex:0 0 auto;display:grid;
+    place-items:center;font-weight:500;font-size:40px;line-height:1;color:#fff;
+    user-select:none;text-transform:uppercase}
+  .profile-avatar-actions{display:flex;flex-direction:column;gap:10px}
+  .avatar-color-row{display:flex;gap:8px;flex-wrap:wrap}
+  .color-dot{width:32px;height:32px;border-radius:50%;border:2px solid transparent;
+    cursor:pointer;transition:transform .15s}
+  .color-dot:hover{transform:scale(1.1)}
+  .color-dot.active{border-color:var(--md-on-surface)}
+  .color-dot.c-red{background:#E17076}.color-dot.c-orange{background:#FAA774}
+  .color-dot.c-violet{background:#A695E7}.color-dot.c-green{background:#7BC862}
+  .color-dot.c-cyan{background:#6EC9CB}.color-dot.c-blue{background:#65AADD}
+  .color-dot.c-pink{background:#EE7AAE}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:13px;font-weight:500;
+    color:var(--md-on-surface-variant);margin-bottom:6px}
+  .field input{width:100%;height:52px;border-radius:14px;
+    border:1px solid var(--md-outline-variant);background:var(--md-surface-container-high);
+    padding:0 16px;font-size:16px;font-family:inherit;color:var(--md-on-surface);
+    outline:none;transition:border .2s,background .2s}
+  .field input:focus{border-color:var(--md-primary);background:var(--md-surface)}
+  .field input.error{border-color:var(--md-error)}
+  .field-error{color:var(--md-error);font-size:12px;margin-top:6px;min-height:16px}
+  .save-btn{width:100%;height:52px;border-radius:26px;border:none;cursor:pointer;
+    background:var(--md-primary);color:var(--md-on-primary);font-size:16px;font-weight:600;
+    font-family:inherit;margin-top:8px;transition:background .2s,transform .12s}
+  .save-btn:hover{background:#7A63B8}
+  .save-btn:active{transform:scale(.97)}
+
+  /* Аккаунт */
+  .account-wrap{max-width:520px;margin:0 auto}
+  .account-header{display:flex;flex-direction:column;align-items:center;text-align:center;
+    padding:10px 0 24px}
+  .account-avatar{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;
+    font-weight:500;font-size:52px;color:#fff;margin-bottom:16px;
+    user-select:none;text-transform:uppercase}
+  .account-name{font-size:22px;font-weight:700}
+  .account-username{font-size:15px;color:var(--md-on-surface-variant);margin-top:4px}
+  .account-actions{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+  .account-btn{width:100%;height:52px;border-radius:16px;
+    border:1px solid var(--md-outline-variant);
+    background:var(--md-surface-container);color:var(--md-on-surface);
+    font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .2s}
+  .account-btn:hover{background:var(--md-surface-container-high)}
+  .account-btn.primary{background:var(--md-primary);color:var(--md-on-primary);
+    border-color:transparent}
+  .account-btn.primary:hover{background:#7A63B8}
+
+  .banned-screen{position:fixed;inset:0;z-index:2000;display:none;
+    align-items:center;justify-content:center;background:var(--md-surface);
+    text-align:center;padding:24px}
+  .banned-screen.show{display:flex}
+  .banned-box{max-width:420px}
+  .banned-title{font-size:24px;font-weight:700;margin-bottom:10px;color:var(--md-error)}
+  .banned-sub{font-size:15px;color:var(--md-on-surface-variant)}
+
+  .snackbar{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120%);
+    background:#322F35;color:#F5EFF7;padding:14px 20px;border-radius:12px;font-size:14px;
+    z-index:1100;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s;opacity:0}
+  .snackbar.show{transform:translate(-50%,0);opacity:1}
+
+  /* ================== МОБИЛЬНАЯ АДАПТАЦИЯ ================== */
+  @media (max-width: 768px){
+    body{overflow:hidden}
+
+    /* Одна колонка + место под нижнюю панель */
+    .app{
+      grid-template-columns:1fr !important;
+      grid-template-rows:1fr;
+      padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Рейка → нижняя панель вкладок */
+    .rail{
+      position:fixed;
+      left:0; right:0; bottom:0;
+      height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      flex-direction: row;
+      justify-content: space-around;
+      align-items: center;
+      gap: 0;
+      border-top: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container);
+      z-index: 100;
+    }
+    .rail-btn{
+      width:auto; height:48px; min-width:64px;
+      border-radius: 12px;
+      flex-direction: column; gap:2px;
+      padding: 4px 8px;
+    }
+    .rail-btn svg{width:24px;height:24px}
+    .rail-spacer{display:none}
+
+    /* Полосочка активной вкладки — сверху, как в мобильных приложениях */
+    .rail-btn.active::before{
+      left:50%; top:-6px; transform:translateX(-50%);
+      width:24px; height:3px; border-radius:2px;
+    }
+
+    /* Сайдбар на всю ширину */
+    .sidebar{
+      grid-column: 1 / -1;
+      padding: 12px 10px;
+      width: 100%;
+      height: 100%;
+    }
+    /* Когда открыт чат — сайдбар прячем */
+    .app.mobile-chat-open .sidebar{ display:none; }
+
+    /* Основная область на всю ширину */
+    .main{
+      grid-column: 1 / -1;
+      width: 100%;
+      height: 100%;
+    }
+    /* Когда открыт список — чат прячем */
+    .app:not(.mobile-chat-open) .main .pane[data-pane="chats"]{
+      display: none;
+    }
+
+    /* Кнопка «Назад» в шапке чата */
+    .back-btn{
+      display: grid;
+      order: -1;
+      margin-right: 4px;
+    }
+
+    /* Чат-шапка компактнее */
+    .chat-header{ padding: 10px 12px; gap: 8px; }
+    .chat-header .avatar{ width: 40px; height: 40px; font-size: 16px; }
+    .chat-header-name{ font-size: 16px; }
+    .chat-header-username{ font-size: 11px; }
+
+    /* Сообщения */
+    .messages{ padding: 14px 12px; gap: 8px; }
+    .msg-row{ max-width: 88%; gap: 6px; }
+    .msg-avatar{ width: 30px; height: 30px; font-size: 13px; }
+    .msg-bubble{ font-size: 15px; padding: 10px 13px; }
+    .reply-quote-text{ max-width: 180px; }
+
+    /* Композер */
+    .composer{ padding: 8px 10px 10px; gap: 6px; }
+    .composer-input{ padding: 6px 6px 6px 14px; min-height: 46px; }
+    .composer-row input{ font-size: 15px; height: 32px; }
+    .send-btn{ width: 46px; height: 46px; }
+    .send-btn svg{ width: 22px; height: 22px; }
+
+    /* Эмодзи-панель */
+    .emoji-panel{ left: 8px; right: 8px; bottom: 76px; max-height: 40vh; }
+    .emoji-grid{ grid-template-columns: repeat(6, 1fr); }
+    .emoji{ width: 40px; height: 40px; font-size: 24px; }
+
+    /* Заголовки панелей */
+    .pane{ padding: 20px 16px; }
+    .pane-title{ font-size: 22px; }
+    .pane-sub{ font-size: 14px; margin-bottom: 18px; }
+
+    /* Профиль / аккаунт */
+    .profile-avatar-big{ width: 72px; height: 72px; font-size: 30px; }
+    .account-avatar{ width: 96px; height: 96px; font-size: 42px; }
+
+    /* Снекбар над нижней панелью */
+    .snackbar{ bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom, 0px)); }
+
+    /* Поиск и чипы — компактнее */
+    .search{ height: 48px; }
+    .chip{ padding: 7px 14px; font-size: 13px; }
+
+    /* Убираем hover-кнопку «Ответить» на мобилке, добавим тап-удержание позже */
+    .msg-row:hover .msg-actions{ display:none; }
+  }
+
+  /* Планшеты (шире телефона, но уже десктопа) */
+  @media (min-width: 769px) and (max-width: 1024px){
+    .app{ grid-template-columns: 72px 300px 1fr; }
+    .rail-btn{ width: 48px; height: 48px; }
+    .rail-btn svg{ width: 22px; height: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="banned-screen" id="bannedScreen">
+  <div class="banned-box">
+    <div class="banned-title">Вы забанены</div>
+    <div class="banned-sub">Доступ к BOOMGRAM ограничен администратором.</div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <nav class="rail">
+    <button class="rail-btn active" data-section="chats" title="Чаты">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+    </button>
+    <button class="rail-btn" data-section="profile" title="Профиль">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+  </nav>
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1 class="sidebar-title">Чаты</h1>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input type="text" id="searchInput" placeholder="Поиск по имени или @юзу">
+    </div>
+    <div class="chips">
+      <button class="chip active" data-filter="all">Все</button>
+      <button class="chip" data-filter="personal">Личные</button>
+      <button class="chip" data-filter="group">Группы</button>
+      <button class="chip" data-filter="unread">Непрочитанные</button>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+  </aside>
+
+  <main class="main">
+    <section class="pane active" data-pane="chats">
+      <div class="chat-area">
+        <div class="empty-state" id="chatEmpty">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+          <h3>Чатов пока нет</h3>
+          <p>Чаты создаются в админке</p>
+        </div>
+
+        <div id="chatContent" style="display:none;flex:1;min-height:0;flex-direction:column;height:100%">
+          <header class="chat-header">
+            <button class="icon-btn back-btn" id="backBtn" title="Назад">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            </button>
+            <div class="avatar" id="headerAvatar"></div>
+            <div class="chat-header-info">
+              <div class="chat-header-name" id="headerName"></div>
+              <div class="chat-header-username" id="headerUsername"></div>
+            </div>
+            <div class="header-actions">
+              <button class="icon-btn" data-action="more" title="Ещё">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+              </button>
+            </div>
+          </header>
+          <div class="messages" id="messages"></div>
+          <div class="composer">
+            <button class="icon-btn" id="emojiBtn" title="Эмодзи">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+            </button>
+            <div class="composer-input">
+              <div class="reply-preview" id="replyPreview">
+                <div class="reply-preview-info">
+                  <div class="reply-preview-name" id="replyPreviewName"></div>
+                  <div class="reply-preview-text" id="replyPreviewText"></div>
+                </div>
+                <button class="reply-preview-close" id="replyPreviewClose" title="Отменить ответ">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+              </div>
+              <div class="composer-row">
+                <input type="text" id="messageInput" placeholder="Сообщение">
+              </div>
+            </div>
+            <button class="send-btn" id="sendBtn" title="Отправить">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+            <div class="emoji-panel" id="emojiPanel">
+              <div class="emoji-grid" id="emojiGrid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="profile">
+      <div class="pane-title">Профиль</div>
+      <div class="pane-sub">Имя, юз и аватар</div>
+      <div class="profile-wrap">
+        <div class="profile-avatar-row">
+          <div class="profile-avatar-big" id="profileAvatarBig">B</div>
+          <div class="profile-avatar-actions">
+            <div style="font-size:13px;color:var(--md-on-surface-variant);font-weight:500">Цвет аватара</div>
+            <div class="avatar-color-row" id="avatarColorRow">
+              <button class="color-dot c-red" data-color="c-red"></button>
+              <button class="color-dot c-orange" data-color="c-orange"></button>
+              <button class="color-dot c-violet" data-color="c-violet"></button>
+              <button class="color-dot c-green" data-color="c-green"></button>
+              <button class="color-dot c-cyan" data-color="c-cyan"></button>
+              <button class="color-dot c-blue" data-color="c-blue"></button>
+              <button class="color-dot c-pink" data-color="c-pink"></button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="profileName">Имя</label>
+          <input type="text" id="profileName" placeholder="Ваше имя" maxlength="40">
+        </div>
+        <div class="field">
+          <label for="profileUsername">Юз</label>
+          <input type="text" id="profileUsername" placeholder="@username" maxlength="32">
+          <div class="field-error" id="profileUsernameError"></div>
+        </div>
+        <button class="save-btn" id="saveProfileBtn">Сохранить</button>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="account">
+      <div class="pane-title">Аккаунт</div>
+      <div class="pane-sub">Информация о пользователе</div>
+      <div class="account-wrap" id="accountWrap"></div>
+    </section>
+  </main>
+</div>
+
+<div class="snackbar" id="snackbar"></div>
+
+<script type="module">
+const SUPABASE_URL = 'https://augzgdkruagdokrfiauu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_TNHG2gR5K8apH3p4CVPwLA_sZtrex76';
+
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = id => document.getElementById(id);
+const snackbar = $('snackbar');
+let snackTimer;
+function toast(text){
+  snackbar.textContent = text;
+  snackbar.classList.add('show');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => snackbar.classList.remove('show'), 2200);
+}
+function nowTime(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function isMobile(){ return window.matchMedia('(max-width: 768px)').matches; }
+
+let userId = localStorage.getItem('boomgram_user_id');
+if (!userId){
+  userId = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  localStorage.setItem('boomgram_user_id', userId);
+}
+let userIp = localStorage.getItem('boomgram_ip') || '';
+
+async function fetchIp(){
+  if (userIp) return userIp;
+  try {
+    const r = await fetch('https://api.ipify.org?format=json');
+    const j = await r.json();
+    userIp = j.ip || '';
+    localStorage.setItem('boomgram_ip', userIp);
+  } catch(e){ userIp = ''; }
+  return userIp;
+}
+async function isBanned(){
+  try {
+    const { data: b1 } = await sb.from('bans').select('id').eq('user_id', userId).limit(1);
+    if (b1 && b1.length) return true;
+    if (userIp){
+      const { data: b2 } = await sb.from('bans').select('id').eq('ip', userIp).limit(1);
+      if (b2 && b2.length) return true;
+    }
+  } catch(e){}
+  return false;
+}
+
+let chats = [];
+let activeChat = null;
+let messagesCache = {};
+let profile = { name: 'BOOM', username: '', avatarClass: 'c-violet', avatarText: 'B' };
+let replyTo = null;
+
+/* ===== ПРОФИЛЬ ===== */
+function loadProfileLocal(){
+  try {
+    const raw = localStorage.getItem('boomgram_profile');
+    if (raw) profile = { ...profile, ...JSON.parse(raw) };
+  } catch(e){}
+}
+function saveProfileLocal(){
+  localStorage.setItem('boomgram_profile', JSON.stringify(profile));
+}
+function renderProfile(){
+  const big = $('profileAvatarBig');
+  big.className = 'profile-avatar-big ' + profile.avatarClass;
+  big.textContent = profile.avatarText;
+  $('profileName').value = profile.name;
+  $('profileUsername').value = profile.username;
+  document.querySelectorAll('#avatarColorRow .color-dot').forEach(dot => {
+    dot.classList.toggle('active', dot.dataset.color === profile.avatarClass);
+  });
+}
+document.querySelectorAll('#avatarColorRow .color-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    profile.avatarClass = dot.dataset.color;
+    renderProfile();
+  });
+});
+async function usernameTakenEverywhere(username, myUserId){
+  const u = username.toLowerCase();
+  const { data: ch } = await sb.from('chats').select('id').ilike('username', u);
+  if (ch && ch.length) return true;
+  const { data: pr } = await sb.from('profiles').select('user_id').ilike('username', u);
+  if (pr && pr.length){
+    if (pr.length === 1 && pr[0].user_id === myUserId) return false;
+    return true;
+  }
+  return false;
+}
+$('saveProfileBtn').addEventListener('click', async () => {
+  const name = $('profileName').value.trim();
+  let username = $('profileUsername').value.trim();
+  const errEl = $('profileUsernameError');
+  errEl.textContent = '';
+  $('profileUsername').classList.remove('error');
+  if (!name){ toast('Введите имя'); return; }
+  if (!username){ toast('Введите юз'); return; }
+  if (!username.startsWith('@')) username = '@' + username;
+  if (!/^@[a-zA-Z0-9_]{2,32}$/.test(username)){
+    $('profileUsername').classList.add('error');
+    errEl.textContent = 'Юз: @ + буквы/цифры/подчёркивание, 2–32';
+    return;
+  }
+  if (await usernameTakenEverywhere(username, userId)){
+    $('profileUsername').classList.add('error');
+    errEl.textContent = 'Этот юз уже занят';
+    return;
+  }
+  profile.name = name;
+  profile.username = username;
+  profile.avatarText = (name[0] || 'B').toUpperCase();
+  saveProfileLocal();
+  renderProfile();
+  const { error } = await sb.from('profiles').upsert({
+    user_id: userId,
+    name: profile.name,
+    username: profile.username,
+    avatar_class: profile.avatarClass,
+    avatar_text: profile.avatarText,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id' });
+  if (error){
+    if (String(error.message).toLowerCase().includes('duplicate')){
+      $('profileUsername').classList.add('error');
+      errEl.textContent = 'Этот юз уже занят';
+      return;
+    }
+    toast('Не удалось сохранить');
+    return;
+  }
+  toast('Профиль сохранён');
+});
+
+/* ===== ЧАТЫ ===== */
+async function initApp(){
+  loadProfileLocal();
+  renderProfile();
+  await loadChats();
+}
+async function loadChats(){
+  const res = await sb.from('chats').select('*').order('created_at');
+  if (res.error){
+    console.error(res.error);
+    toast('Ошибка загрузки: ' + (res.error.message || 'см. консоль'));
+    return;
+  }
+  chats = res.data || [];
+  renderChatList();
+  if (!chats.length){ showChatEmpty(); return; }
+  if (!activeChat || !chats.find(c => c.id === activeChat)){
+    activeChat = chats[0].id;
+  }
+  await openChat(activeChat);
+}
+function renderChatList(){
+  const list = $('chatList');
+  list.innerHTML = '';
+  chats.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'chat-item' + (c.id === activeChat ? ' active' : '');
+    item.dataset.chat = c.id;
+    item.dataset.type = c.type;
+    item.dataset.unread = c.unread || 0;
+    item.dataset.username = c.username;
+    item.innerHTML = `
+      <div class="avatar ${c.avatar_class}${c.online ? ' online' : ''}">${escapeHtml(c.avatar_text)}</div>
+      <div class="chat-meta">
+        <div class="chat-top">
+          <span class="chat-name">${escapeHtml(c.name)}</span>
+          <span class="chat-time">${escapeHtml(c.last_time || '')}</span>
+        </div>
+        <div class="chat-bottom">
+          <span class="chat-preview">${escapeHtml(c.last_message || '')}</span>
+          ${c.unread ? `<span class="badge">${c.unread}</span>` : ''}
+        </div>
+      </div>`;
+    item.addEventListener('click', () => openChat(c.id));
+    list.appendChild(item);
+  });
+  applySearchFilter();
+}
+function showChatEmpty(){
+  $('chatEmpty').style.display = 'flex';
+  $('chatContent').style.display = 'none';
+}
+function showChatContent(){
+  $('chatEmpty').style.display = 'none';
+  $('chatContent').style.display = 'flex';
+}
+async function openChat(chatId){
+  activeChat = chatId;
+  replyTo = null;
+  updateReplyPreview();
+  const c = chats.find(x => x.id === chatId);
+  if (!c){ showChatEmpty(); return; }
+  showChatContent();
+  $('headerName').textContent = c.name;
+  $('headerUsername').textContent = c.username;
+  const ha = $('headerAvatar');
+  ha.className = 'avatar ' + c.avatar_class + (c.online ? ' online' : '');
+  ha.textContent = c.avatar_text;
+  document.querySelectorAll('.chat-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.chat === chatId);
+  });
+  const item = document.querySelector(`.chat-item[data-chat="${chatId}"]`);
+  if (item){
+    item.dataset.unread = '0';
+    const badge = item.querySelector('.badge');
+    if (badge) badge.remove();
+  }
+  await loadMessages(chatId);
+
+  // На мобилке: открываем «режим чата» (сайдбар скрывается)
+  if (isMobile()) $('app').classList.add('mobile-chat-open');
+}
+
+// Кнопка «Назад» — возвращает к списку чатов на мобилке
+$('backBtn').addEventListener('click', () => {
+  $('app').classList.remove('mobile-chat-open');
+});
+
+// При смене ширины — если вернулись на десктоп, сбрасываем мобильный режим
+window.addEventListener('resize', () => {
+  if (!isMobile()) $('app').classList.remove('mobile-chat-open');
+});
+
+async function loadMessages(chatId){
+  const res = await sb
+    .from('messages')
+    .select('*')
+    .eq('chat_id', chatId)
+    .order('created_at', { ascending: true });
+  if (res.error){ toast('Ошибка загрузки сообщений'); console.error(res.error); return; }
+  messagesCache[chatId] = res.data || [];
+  renderMessages(chatId);
+}
+
+/* ===== РЕНДЕР СООБЩЕНИЙ ===== */
+function renderMessages(chatId){
+  const c = chats.find(x => x.id === chatId);
+  const msgs = messagesCache[chatId] || [];
+  const box = $('messages');
+  box.innerHTML = '<div class="date-sep">Сегодня</div>';
+
+  msgs.forEach(m => {
+    const row = document.createElement('div');
+    const dir = m.sender === 'me' ? 'out' : 'in';
+    row.className = 'msg-row ' + dir;
+    row.dataset.msgId = m.id;
+
+    if (dir === 'in'){
+      const av = document.createElement('div');
+      av.className = 'msg-avatar avatar ' + c.avatar_class;
+      av.textContent = c.avatar_text;
+      row.appendChild(av);
+    }
+
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + dir;
+
+    const actions = document.createElement('div');
+    actions.className = 'msg-actions';
+    const replyBtn = document.createElement('button');
+    replyBtn.className = 'msg-action-btn';
+    replyBtn.title = 'Ответить';
+    replyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
+    replyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startReply(m, c);
+    });
+    actions.appendChild(replyBtn);
+    msg.appendChild(actions);
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    if (m.reply_to_id){
+      const orig = msgs.find(x => String(x.id) === String(m.reply_to_id));
+      if (orig){
+        const quote = document.createElement('div');
+        quote.className = 'reply-quote';
+        const senderName = orig.sender === 'me' ? profile.name : c.name;
+        quote.innerHTML = `<div class="reply-quote-name">${escapeHtml(senderName)}</div>
+          <div class="reply-quote-text">${escapeHtml(orig.text)}</div>`;
+        bubble.appendChild(quote);
+      }
+    }
+
+    const textSpan = document.createElement('span');
+    textSpan.textContent = m.text;
+    bubble.appendChild(textSpan);
+
+    const t = new Date(m.created_at);
+    const hh = String(t.getHours()).padStart(2,'0');
+    const mm = String(t.getMinutes()).padStart(2,'0');
+    const time = document.createElement('span');
+    time.className = 'msg-time';
+    time.textContent = hh + ':' + mm;
+    bubble.appendChild(time);
+
+    msg.appendChild(bubble);
+    row.appendChild(msg);
+    box.appendChild(row);
+  });
+
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ===== ОТВЕТ НА СООБЩЕНИЕ ===== */
+function startReply(message, chat){
+  const senderName = message.sender === 'me' ? profile.name : chat.name;
+  replyTo = { messageId: message.id, senderName, text: message.text };
+  updateReplyPreview();
+  $('messageInput').focus();
+}
+function updateReplyPreview(){
+  const preview = $('replyPreview');
+  if (!replyTo){
+    preview.classList.remove('show');
+    return;
+  }
+  preview.classList.add('show');
+  $('replyPreviewName').textContent = replyTo.senderName;
+  $('replyPreviewText').textContent = replyTo.text;
+}
+$('replyPreviewClose').addEventListener('click', () => {
+  replyTo = null;
+  updateReplyPreview();
+});
+
+/* На мобилке — долгое нажатие на сообщение = ответ */
+let longPressTimer = null;
+$('messages').addEventListener('touchstart', (e) => {
+  const row = e.target.closest('.msg-row');
+  if (!row) return;
+  const msgId = row.dataset.msgId;
+  if (!msgId) return;
+  longPressTimer = setTimeout(() => {
+    const m = (messagesCache[activeChat] || []).find(x => String(x.id) === String(msgId));
+    const c = chats.find(x => x.id === activeChat);
+    if (m && c) startReply(m, c);
+  }, 500);
+}, { passive: true });
+$('messages').addEventListener('touchend', () => clearTimeout(longPressTimer));
+$('messages').addEventListener('touchmove', () => clearTimeout(longPressTimer));
+
+/* ===== ЭМОДЗИ (iOS-стиль) ===== */
+const EMOJIS = [
+  '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩',
+  '😘','😗','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐',
+  '🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒',
+  '🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕',
+  '😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖',
+  '😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡',
+  '👹','👺','👻','👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾',
+  '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖',
+  '👍','👎','👌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖐️',
+  '🖖','👋','🤝','🙏','✍️','💪','🦾','🦿','🦵','🦶','👂','🦻','👃','🧠','🦷','🦴',
+  '🔥','✨','💫','💥','💯','🎉','🎊','🎈','🎁','🏆','🥇','🥈','🥉','⚽','🏀','🏈',
+  '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈',
+  '🙉','🙊','🐒','🐔','🐧','🐦','🐤','🐣','🐥','🦆','🦅','🦉','🦇','🐺','🐗','🐴'
+];
+function buildEmojiPanel(){
+  const grid = $('emojiGrid');
+  grid.innerHTML = '';
+  EMOJIS.forEach(e => {
+    const b = document.createElement('button');
+    b.className = 'emoji';
+    b.textContent = e;
+    b.addEventListener('click', () => {
+      const input = $('messageInput');
+      input.value += e;
+      input.focus();
+    });
+    grid.appendChild(b);
+  });
+}
+$('emojiBtn').addEventListener('click', () => {
+  $('emojiPanel').classList.toggle('show');
+});
+
+/* ===== ОТПРАВКА ===== */
+$('sendBtn').addEventListener('click', sendMessage);
+$('messageInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ e.preventDefault(); sendMessage(); }
+});
+
+async function sendMessage(){
+  if (!activeChat){ toast('Нет активного чата'); return; }
+  const input = $('messageInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const chatId = activeChat;
+  input.value = '';
+
+  const payload = { chat_id: chatId, sender: 'me', text };
+  if (replyTo) payload.reply_to_id = replyTo.messageId;
+
+  const { error } = await sb.from('messages').insert(payload);
+  if (error){
+    if (String(error.message).includes('reply_to_id')){
+      const { error: e2 } = await sb.from('messages').insert({ chat_id: chatId, sender: 'me', text });
+      if (e2){ toast('Не удалось отправить'); console.error(e2); return; }
+    } else {
+      toast('Не удалось отправить'); console.error(error); return;
+    }
+  }
+
+  await sb.from('chats').update({
+    last_message: text,
+    last_time: nowTime()
+  }).eq('id', chatId);
+
+  const c = chats.find(x => x.id === chatId);
+  if (c){
+    c.last_message = text;
+    c.last_time = nowTime();
+    renderChatList();
+  }
+
+  replyTo = null;
+  updateReplyPreview();
+  await loadMessages(chatId);
+}
+
+/* ===== АККАУНТ ===== */
+function openAccount(chatId){
+  const c = chats.find(x => x.id === chatId);
+  if (!c) return;
+  $('accountWrap').innerHTML = `
+    <div class="account-header">
+      <div class="account-avatar ${c.avatar_class}">${escapeHtml(c.avatar_text)}</div>
+      <div class="account-name">${escapeHtml(c.name)}</div>
+      <div class="account-username">${escapeHtml(c.username)}</div>
+    </div>
+    <div class="account-actions">
+      <button class="account-btn primary" id="accountOpenChat">Открыть чат</button>
+      <button class="account-btn" id="accountCopyUsername">Скопировать @юзу</button>
+    </div>
+  `;
+  $('accountOpenChat').addEventListener('click', () => {
+    switchPane('chats');
+    openChat(c.id);
+  });
+  $('accountCopyUsername').addEventListener('click', () => {
+    navigator.clipboard.writeText(c.username);
+    toast('Скопировано: ' + c.username);
+  });
+  switchPane('account');
+}
+
+/* ===== ВКЛАДКИ ===== */
+const app = $('app');
+const railBtns = document.querySelectorAll('.rail-btn');
+const panes = document.querySelectorAll('.pane');
+railBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    railBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    switchPane(btn.dataset.section);
+  });
+});
+function switchPane(section){
+  panes.forEach(p => p.classList.toggle('active', p.dataset.pane === section));
+  app.classList.toggle('fullscreen-pane', section !== 'chats');
+  railBtns.forEach(b => b.classList.toggle('active', b.dataset.section === section));
+  // На мобилке при переходе на «Чаты» показываем список, а не чат
+  if (section === 'chats' && isMobile()){
+    // оставляем как есть — пользователь сам выберет чат
+  }
+}
+
+/* ===== КЛИК ПО ИМЕНИ И АВАТАРКЕ ===== */
+$('headerName').addEventListener('click', () => {
+  if (activeChat) openAccount(activeChat);
+});
+$('headerAvatar').addEventListener('click', () => {
+  if (activeChat) openAccount(activeChat);
+});
+
+/* ===== ПОИСК ===== */
+const searchInput = $('searchInput');
+searchInput.addEventListener('input', applySearchFilter);
+function applySearchFilter(){
+  const q = searchInput.value.trim().toLowerCase().replace(/^@/, '');
+  document.querySelectorAll('.chat-item').forEach(item => {
+    const name = item.querySelector('.chat-name').textContent.toLowerCase();
+    const username = (item.dataset.username || '').toLowerCase().replace(/^@/, '');
+    const preview = item.querySelector('.chat-preview').textContent.toLowerCase();
+    const match = !q || name.includes(q) || username.includes(q) || preview.includes(q);
+    item.classList.toggle('hidden', !match);
+  });
+}
+
+/* ===== ФИЛЬТРЫ ===== */
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const f = chip.dataset.filter;
+    document.querySelectorAll('.chat-item').forEach(item => {
+      const type = item.dataset.type;
+      const unread = parseInt(item.dataset.unread || '0', 10);
+      let show = true;
+      if (f === 'personal') show = type === 'personal';
+      if (f === 'group')    show = type === 'group';
+      if (f === 'unread')   show = unread > 0;
+      item.classList.toggle('hidden', !show);
+    });
+  });
+});
+
+document.querySelectorAll('.header-actions .icon-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.action === 'more') toast('Меню чата');
+  });
+});
+
+/* ===== СТАРТ ===== */
+async function start(){
+  await fetchIp();
+  buildEmojiPanel();
+  if (await isBanned()){
+    $('bannedScreen').classList.add('show');
+    return;
+  }
+  await initApp();
+}
+start();
+</script>
+</body>
+</html>
